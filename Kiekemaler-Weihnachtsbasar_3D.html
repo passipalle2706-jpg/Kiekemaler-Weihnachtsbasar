@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kiekemaler-Weihnachtsbasar (14:15 – 15:45 Uhr)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap');
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Nunito', sans-serif;
+      background: #0f172a;
+      user-select: none;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', cursive, sans-serif;
+    }
+
+    #sceneCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .menu-surface {
+      background: radial-gradient(circle at 20% 20%, rgba(255, 250, 235, 0.98) 0%, rgba(240, 249, 255, 0.95) 55%, rgba(220, 242, 230, 0.96) 100%);
+      box-shadow:
+        0 28px 70px rgba(2, 6, 23, 0.55),
+        0 0 0 4px rgba(251, 191, 36, 0.85),
+        0 0 0 9px rgba(185, 28, 28, 0.45);
+    }
+
+    .explore-btn {
+      background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+      box-shadow: 0 6px 0 #691010, 0 14px 28px rgba(153, 27, 27, 0.42);
+      transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+    }
+
+    .explore-btn:hover {
+      filter: brightness(1.06);
+      transform: translateY(-2px);
+    }
+
+    .explore-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #691010, 0 6px 14px rgba(153, 27, 27, 0.35);
+    }
+
+    .info-card-surface {
+      background: linear-gradient(155deg, rgba(15, 23, 42, 0.96) 0%, rgba(30, 41, 59, 0.96) 100%);
+      box-shadow: 0 24px 55px rgba(2, 6, 23, 0.65), 0 0 0 2px rgba(251, 191, 36, 0.75);
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D-Canvas für den Kiekemaler-Weihnachtsbasar -->
+  <canvas id="sceneCanvas"></canvas>
+
+  <!-- Start-Fläche mit dem einzelnen Menüpunkt -->
+  <div id="startOverlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="menu-surface w-full max-w-xl rounded-3xl p-7 sm:p-10 text-center">
+      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-red-100 text-red-800 border border-red-200 text-xs sm:text-sm font-extrabold mb-4">
+        <span>🎄</span>
+        <span>14:15 – 15:45 Uhr • Vorfreude auf morgen</span>
+      </div>
+
+      <h1 class="text-2xl sm:text-4xl font-bold text-slate-900 mb-3 leading-tight">
+        Willkommen auf dem Basar
+      </h1>
+      <p class="text-slate-600 text-sm sm:text-base font-semibold mb-7">
+        Fliege in 3D in den Basar hinein, drehe die Kamera mit der Maus oder dem Finger und klicke auf einen Raum.
+      </p>
+
+      <!-- Einziger Menüpunkt auf der Fläche -->
+      <button
+        id="exploreMenuBtn"
+        type="button"
+        onclick="enterKiekemalerBasar()"
+        class="explore-btn w-full sm:w-auto px-7 py-4 rounded-2xl text-white font-display text-lg sm:text-2xl font-bold tracking-wide cursor-pointer"
+      >
+        erkunde den Kiekemaler-Weihnachstbasar
+      </button>
+    </div>
+  </div>
+
+  <!-- Dezente 3D-Steuerleiste oben (erscheint nach dem Start) -->
+  <header id="hudTop" class="hidden fixed top-3 left-3 right-3 z-20 pointer-events-none flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+    <div class="pointer-events-auto bg-slate-900/85 text-white backdrop-blur-md border border-amber-300/40 rounded-2xl px-4 py-2.5 shadow-xl flex items-center justify-between gap-3">
+      <div>
+        <div class="text-[11px] uppercase tracking-wider text-amber-300 font-extrabold">
+          Kiekemaler-Weihnachtsbasar • 14:15 – 15:45 Uhr
+        </div>
+        <div id="hudStatus" class="text-sm sm:text-base font-bold text-white">
+          Gesamtansicht – Klicke auf einen Raum zum Hineinzoomen
+        </div>
+      </div>
+    </div>
+
+    <div class="pointer-events-auto flex flex-wrap items-center gap-2">
+      <button
+        id="zoomOut3dBtn"
+        type="button"
+        onclick="zoomToOverview()"
+        class="hidden px-4 py-2.5 rounded-2xl bg-red-600 hover:bg-red-500 text-white font-extrabold text-xs sm:text-sm shadow-lg cursor-pointer transition"
+      >
+        ⬅️ Gesamtplan
+      </button>
+      <button
+        type="button"
+        onclick="showStartMenu()"
+        class="px-4 py-2.5 rounded-2xl bg-slate-900/85 hover:bg-slate-800 text-amber-200 border border-amber-300/40 font-extrabold text-xs sm:text-sm shadow-lg cursor-pointer transition"
+      >
+        Menü
+      </button>
+    </div>
+  </header>
+
+  <!-- Kompakte Info-Karte unten, damit der gezoomte 3D-Raum gut sichtbar bleibt -->
+  <aside id="roomInfoCard" class="hidden fixed bottom-3 left-3 right-3 sm:left-auto sm:right-5 sm:bottom-5 sm:max-w-md z-20">
+    <div class="info-card-surface text-white backdrop-blur-md rounded-3xl p-5">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span id="cardBadge" class="inline-block px-3 py-0.5 rounded-full text-xs font-extrabold bg-amber-400/20 text-amber-300 border border-amber-300/40 mb-1.5">
+            Raum
+          </span>
+          <h2 id="cardTitle" class="text-xl sm:text-2xl font-bold text-amber-300 leading-snug">
+            Station
+          </h2>
+        </div>
+        <button
+          type="button"
+          onclick="zoomToOverview()"
+          aria-label="Zurück zum Gesamtplan"
+          class="w-9 h-9 rounded-full bg-white/15 hover:bg-red-600 text-white font-bold flex items-center justify-center cursor-pointer transition shrink-0"
+        >
+          ✕
+        </button>
+      </div>
+
+      <p id="cardText" class="mt-3 text-slate-100 text-sm sm:text-base leading-relaxed font-semibold">
+        Beschreibung
+      </p>
+
+      <div id="cardHighlights" class="mt-3 flex flex-wrap gap-1.5"></div>
+
+      <div class="mt-4 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onclick="zoomToOverview()"
+          class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-extrabold text-xs sm:text-sm cursor-pointer transition"
+        >
+          Zurück zum Gesamtplan
+        </button>
+        <div class="flex items-center gap-1.5">
+          <button
+            type="button"
+            onclick="cycleRoom(-1)"
+            class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs cursor-pointer transition"
+          >
+            ◀
+          </button>
+          <button
+            type="button"
+            onclick="cycleRoom(1)"
+            class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer transition"
+          >
+            ▶
+          </button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    /**
+     * 10 Weihnachts-Stationen im 3D-Basar (keine Vektorgrafiken; 3D-Objekte & Canvas-Texturen).
+     * pos: [x, y, z] Mittelpunkt des Raumes in der 3D-Welt
+     * size: [width, depth] des Raumbodens
+     * camOffset: [dx, dy, dz] Ziel-Kameraposition relativ zum Raum beim Hineinzoomen
+     */
+    const STATIONS = [
+      {
+        id: 'essensraum',
+        badge: 'Essensraum',
+        title: 'Weihnachtscafé & Kurzfilm',
+        color: '#f59e0b',
+        pos: [0, 0, -9.2],
+        size: [14.5, 5.2],
+        camOffset: [0, 4.4, 5.6],
+        highlights: ['Weihnachtscafé', 'Plätzchen & Kuchen', 'Kurzfilm-Leinwand'],
+        text: 'Gemütliche Weihnachtscafé-Tische, Plätzchen und ein stimmungsvoller Weihnachts-Kurzfilm erwarten dich ab 14:15 Uhr.'
+      },
+      {
+        id: 'raum-007',
+        badge: 'Raum 007',
+        title: 'Jahrmarktspiele',
+        color: '#ef4444',
+        pos: [-6.8, 0, -4.2],
+        size: [5.4, 3.4],
+        camOffset: [0.5, 3.2, 4.2],
+        highlights: ['Wurf- & Zielspiele', 'Jahrmarktbuden', 'Punkte sammeln'],
+        text: 'Zielen, werfen und Punkte sammeln an den festlichen Jahrmarktständen!'
+      },
+      {
+        id: 'raum-005',
+        badge: 'Raum 005',
+        title: 'Weihnachtskugeln mit Glitzer',
+        color: '#ec4899',
+        pos: [-6.8, 0, -0.4],
+        size: [5.4, 3.4],
+        camOffset: [0.5, 3.2, 4.2],
+        highlights: ['Glitzer & Farben', 'Bunte Kugeln', 'Basteltisch'],
+        text: 'Gestalte funkelnde Weihnachtskugeln mit viel Glitzer und bunten Farben.'
+      },
+      {
+        id: 'raum-003',
+        badge: 'Raum 003',
+        title: 'Geschenktüten gestalten',
+        color: '#f97316',
+        pos: [-6.8, 0, 3.4],
+        size: [5.4, 3.4],
+        camOffset: [0.5, 3.2, 4.2],
+        highlights: ['Geschenktüten', 'Stempel & Motive', 'Weihnachts-Deko'],
+        text: 'Verziere eigene Geschenktüten mit Stempeln, Farben und weihnachtlichen Details.'
+      },
+      {
+        id: 'raum-001',
+        badge: 'Raum 001',
+        title: 'Kahoot Weihnachtsquiz',
+        color: '#3b82f6',
+        pos: [-6.8, 0, 7.2],
+        size: [5.4, 3.6],
+        camOffset: [0.5, 3.3, 4.3],
+        highlights: ['Quiz-Bildschirm', 'Roter Buzzer', 'Weihnachtsfragen'],
+        text: 'Teste dein Weihnachtswissen und drücke blitzschnell die richtige Antwort beim Quiz!'
+      },
+      {
+        id: 'frueh-spaethort',
+        badge: 'Früh- & Späthort',
+        title: 'Kekshäuser herstellen',
+        color: '#d97706',
+        pos: [1.6, 0, -4.2],
+        size: [5.6, 3.4],
+        camOffset: [-0.4, 3.2, 4.2],
+        highlights: ['Lebkuchen-Häuser', 'Zuckerguss', 'Süße Verzierungen'],
+        text: 'Baue und verziere dein eigenes süßes Kekshaus aus Lebkuchen und Zuckerguss.'
+      },
+      {
+        id: 'werkstatt',
+        badge: 'Werkstatt',
+        title: 'Basteln & Werken',
+        color: '#8b5a2b',
+        pos: [1.6, 0, -0.4],
+        size: [5.6, 3.4],
+        camOffset: [-0.4, 3.2, 4.2],
+        highlights: ['Werkbank', 'Holz & Säge', 'Weihnachts-Werke'],
+        text: 'Sägen, kleben, schrauben und kreative Weihnachts-Holzarbeiten an der Werkbank bauen.'
+      },
+      {
+        id: 'raum-004',
+        badge: 'Raum 004',
+        title: 'Just Dance Christmas Edition',
+        color: '#a855f7',
+        pos: [1.6, 0, 3.4],
+        size: [5.6, 3.4],
+        camOffset: [-0.4, 3.2, 4.2],
+        highlights: ['Tanzfläche', 'Discokugel', 'Weihnachts-Beats'],
+        text: 'Tanze zu weihnachtlichen Beats unter der funkelnden Discokugel!'
+      },
+      {
+        id: 'raum-002',
+        badge: 'Raum 002',
+        title: 'Wichtel-Tannenbaumschmuck',
+        color: '#16a34a',
+        pos: [1.6, 0, 7.2],
+        size: [5.6, 3.6],
+        camOffset: [-0.4, 3.3, 4.3],
+        highlights: ['Wichtel-Mützen', 'Baumschmuck', 'Kleiner Tannenbaum'],
+        text: 'Gemeinsam mit den Wichteln entsteht liebevoller Schmuck für den Tannenbaum.'
+      },
+      {
+        id: 'turnhalle',
+        badge: 'Turnhalle / Sporthalle',
+        title: 'Weihnachtsparcours',
+        color: '#0ea5e9',
+        pos: [7.6, 0, 1.5],
+        size: [4.6, 13.8],
+        camOffset: [-1.2, 4.2, 6.2],
+        highlights: ['Turnmatten', 'Sprungkasten', 'Bewegungsparcours'],
+        text: 'Klettern, balancieren und hüpfen auf dem großen Weihnachtsparcours in der Sporthalle!'
+      }
+    ];
+
+    let scene, camera, renderer;
+    let raycaster, pointer;
+    let interactiveMeshes = [];
+    let roomGroups = {};
+    let activeStationId = null;
+    let hasEnteredBasar = false;
+
+    // Sanfte Kamera-Interpolation
+    const camGoalPos = new THREE.Vector3(0, 18, 22);
+    const camGoalLook = new THREE.Vector3(0, 0, -1);
+    const currentLook = new THREE.Vector3(0, 0, -1);
+
+    // Maus-/Touch-Orbit-Steuerung
+    let isDragging = false;
+    let prevPointer = { x: 0, y: 0 };
+    let orbitYaw = 0;
+    let orbitPitch = 0;
+    let pointerDownPos = { x: 0, y: 0 };
+
+    // Schneepartikel in 3D
+    let snowPoints;
+
+    /**
+     * Erstellt eine Textur mit Raumtitel & Untertitel auf einem HTML5-Canvas (keine Vektorgrafiken).
+     */
+    function makeRoomSignTexture(title, subtitle, accentHex) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 192;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#fffdf7';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = accentHex;
+      ctx.lineWidth = 10;
+      ctx.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
+
+      ctx.fillStyle = '#1e293b';
+      ctx.font = 'bold 34px Nunito, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(title, canvas.width / 2, 68);
+
+      ctx.fillStyle = '#475569';
+      ctx.font = 'bold 24px Nunito, sans-serif';
+      ctx.fillText(subtitle, canvas.width / 2, 124);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    /**
+     * Baut eine kleine 3D-Tanne aus Kegeln und Stamm.
+     */
+    function createPineTree(scale = 1) {
+      const tree = new THREE.Group();
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b3e1e, roughness: 0.9 });
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x1e6f46, roughness: 0.75 });
+
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16 * scale, 0.22 * scale, 0.7 * scale, 8), trunkMat);
+      trunk.position.y = 0.35 * scale;
+      trunk.castShadow = true;
+      tree.add(trunk);
+
+      const tiers = [
+        { r: 0.95 * scale, h: 1.25 * scale, y: 1.05 * scale },
+        { r: 0.74 * scale, h: 1.15 * scale, y: 1.75 * scale },
+        { r: 0.52 * scale, h: 1.0 * scale, y: 2.38 * scale }
+      ];
+
+      tiers.forEach((t) => {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(t.r, t.h, 10), leafMat);
+        cone.position.y = t.y;
+        cone.castShadow = true;
+        tree.add(cone);
+      });
+
+      return tree;
+    }
+
+    /**
+     * Baut die komplette 3D-Szene des Kiekemaler-Weihnachtsbasars.
+     */
+    function init3DScene() {
+      const canvas = document.getElementById('sceneCanvas');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x13263a);
+      scene.fog = new THREE.FogExp2(0x13263a, 0.016);
+
+      camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 160);
+      camera.position.set(0, 24, 28);
+
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+      // Beleuchtung
+      const ambient = new THREE.AmbientLight(0xfff5e4, 0.75);
+      scene.add(ambient);
+
+      const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.1);
+      dirLight.position.set(14, 24, 16);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 1024;
+      dirLight.shadow.mapSize.height = 1024;
+      scene.add(dirLight);
+
+      const warmPoint = new THREE.PointLight(0xffb703, 1.2, 35);
+      warmPoint.position.set(0, 5, -9);
+      scene.add(warmPoint);
+
+      // Schnee-Bodenfläche
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(90, 90),
+        new THREE.MeshStandardMaterial({ color: 0xe6f2fa, roughness: 0.92 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -0.05;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      // Flur zwischen linkem und rechtem Raumblock
+      const corridor = new THREE.Mesh(
+        new THREE.BoxGeometry(2.8, 0.12, 14.8),
+        new THREE.MeshStandardMaterial({ color: 0xf5e6c8, roughness: 0.8 })
+      );
+      corridor.position.set(-2.6, 0.02, 1.5);
+      corridor.receiveShadow = true;
+      scene.add(corridor);
+
+      // Äußere Tannenbäume rund um den Basar
+      const treeCoords = [
+        [-11.8, -9.5, 1.2],
+        [11.8, -9.5, 1.15],
+        [-11.8, 7.5, 1.05],
+        [11.8, 8.2, 1.25]
+      ];
+      treeCoords.forEach(([tx, tz, sc]) => {
+        const tree = createPineTree(sc);
+        tree.position.set(tx, 0, tz);
+        scene.add(tree);
+      });
+
+      // Räume & 3D-Requisiten aufbauen
+      STATIONS.forEach((station) => {
+        const group = new THREE.Group();
+        group.position.set(station.pos[0], 0, station.pos[2]);
+
+        const [w, d] = station.size;
+        const floorMat = new THREE.MeshStandardMaterial({
+          color: 0xfef3c7,
+          roughness: 0.72
+        });
+        const floorMesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.2, d), floorMat);
+        floorMesh.position.y = 0.08;
+        floorMesh.receiveShadow = true;
+        floorMesh.userData.stationId = station.id;
+        group.add(floorMesh);
+        interactiveMeshes.push(floorMesh);
+
+        // Niedrige Holz-Raumwände
+        const wallMat = new THREE.MeshStandardMaterial({ color: 0xb47b48, roughness: 0.8 });
+        const wallH = 1.05;
+        const wallT = 0.18;
+
+        const backWall = new THREE.Mesh(new THREE.BoxGeometry(w, wallH, wallT), wallMat);
+        backWall.position.set(0, wallH / 2, -d / 2 + wallT / 2);
+        backWall.castShadow = true;
+        backWall.userData.stationId = station.id;
+        group.add(backWall);
+        interactiveMeshes.push(backWall);
+
+        const leftWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, wallH, d), wallMat);
+        leftWall.position.set(-w / 2 + wallT / 2, wallH / 2, 0);
+        leftWall.castShadow = true;
+        leftWall.userData.stationId = station.id;
+        group.add(leftWall);
+        interactiveMeshes.push(leftWall);
+
+        const rightWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, wallH, d), wallMat);
+        rightWall.position.set(w / 2 - wallT / 2, wallH / 2, 0);
+        rightWall.castShadow = true;
+        rightWall.userData.stationId = station.id;
+        group.add(rightWall);
+        interactiveMeshes.push(rightWall);
+
+        // Schwebendes Namensschild über dem Raum
+        const signTex = makeRoomSignTexture(station.badge, station.title, station.color);
+        const signMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(Math.min(w * 0.82, 4.4), 1.35),
+          new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide })
+        );
+        signMesh.position.set(0, 2.05, 0);
+        signMesh.userData.stationId = station.id;
+        group.add(signMesh);
+        interactiveMeshes.push(signMesh);
+
+        // Stationstypische 3D-Requisiten
+        addStationProps(group, station.id, w, d);
+
+        scene.add(group);
+        roomGroups[station.id] = { group, floorMesh, baseFloorColor: 0xfef3c7 };
+      });
+
+      // Schneeflocken-Partikel
+      const snowCount = 360;
+      const snowPositions = new Float32Array(snowCount * 3);
+      for (let i = 0; i < snowCount; i++) {
+        snowPositions[i * 3] = (Math.random() - 0.5) * 44;
+        snowPositions[i * 3 + 1] = Math.random() * 22;
+        snowPositions[i * 3 + 2] = (Math.random() - 0.5) * 44;
+      }
+      const snowGeo = new THREE.BufferGeometry();
+      snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
+      const snowMat = new THREE.PointsMaterial({
+        color: 0xffffff,
+        size: 0.24,
+        transparent: true,
+        opacity: 0.85
+      });
+      snowPoints = new THREE.Points(snowGeo, snowMat);
+      scene.add(snowPoints);
+
+      raycaster = new THREE.Raycaster();
+      pointer = new THREE.Vector2();
+
+      bindEvents(canvas);
+    }
+
+    /**
+     * Fügt pro Raum passende, gut erkennbare 3D-Elemente hinzu.
+     */
+    function addStationProps(group, id, w, d) {
+      const tableMat = new THREE.MeshStandardMaterial({ color: 0xc8844b, roughness: 0.7 });
+      const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x6e4221, roughness: 0.75 });
+      const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 });
+      const greenMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.5 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.3, metalness: 0.35 });
+      const blueMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.4 });
+      const icingMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, roughness: 0.4 });
+      const metalMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.7 });
+
+      if (id === 'essensraum') {
+        [-4.2, -1.4, 1.4].forEach((tx) => {
+          const table = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.52, 16), tableMat);
+          table.position.set(tx, 0.38, 0.25);
+          table.castShadow = true;
+          group.add(table);
+
+          const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 12), icingMat);
+          plate.position.set(tx, 0.67, 0.25);
+          group.add(plate);
+        });
+
+        const screen = new THREE.Mesh(
+          new THREE.BoxGeometry(2.8, 1.35, 0.14),
+          new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x38bdf8, emissiveIntensity: 0.3 })
+        );
+        screen.position.set(4.8, 1.05, -1.1);
+        group.add(screen);
+      } else if (id === 'raum-007') {
+        [-1.3, 1.1].forEach((bx, idx) => {
+          const booth = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.95, 1.1), idx === 0 ? redMat : blueMat);
+          booth.position.set(bx, 0.62, -0.35);
+          booth.castShadow = true;
+          group.add(booth);
+
+          const roof = new THREE.Mesh(new THREE.ConeGeometry(1.15, 0.45, 4), goldMat);
+          roof.rotation.y = Math.PI / 4;
+          roof.position.set(bx, 1.3, -0.35);
+          group.add(roof);
+        });
+      } else if (id === 'raum-005') {
+        const table = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.48, 1.1), tableMat);
+        table.position.set(0, 0.38, 0.35);
+        group.add(table);
+
+        [-1.1, 0, 1.1].forEach((bx, idx) => {
+          const ball = new THREE.Mesh(
+            new THREE.SphereGeometry(0.34, 14, 14),
+            idx === 0 ? goldMat : idx === 1 ? greenMat : blueMat
+          );
+          ball.position.set(bx, 0.92, 0.35);
+          ball.castShadow = true;
+          group.add(ball);
+        });
+      } else if (id === 'raum-003') {
+        const table = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.48, 1.1), tableMat);
+        table.position.set(0, 0.38, 0.35);
+        group.add(table);
+
+        [-0.9, 0.9].forEach((tx, idx) => {
+          const bag = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.62, 0.36), idx === 0 ? tableMat : redMat);
+          bag.position.set(tx, 0.92, 0.35);
+          bag.castShadow = true;
+          group.add(bag);
+        });
+      } else if (id === 'raum-001') {
+        const quizBoard = new THREE.Mesh(
+          new THREE.BoxGeometry(1.8, 1.05, 0.14),
+          new THREE.MeshStandardMaterial({ color: 0x1d4ed8, emissive: 0x2563eb, emissiveIntensity: 0.25 })
+        );
+        quizBoard.position.set(-0.6, 0.95, -0.6);
+        group.add(quizBoard);
+
+        const buzzerBase = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.4, 0.16, 14), darkWoodMat);
+        buzzerBase.position.set(1.1, 0.25, 0.45);
+        group.add(buzzerBase);
+
+        const buzzerTop = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 12), redMat);
+        buzzerTop.position.set(1.1, 0.42, 0.45);
+        group.add(buzzerTop);
+      } else if (id === 'frueh-spaethort') {
+        [-1.1, 1.1].forEach((hx) => {
+          const base = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.72, 0.95), tableMat);
+          base.position.set(hx, 0.52, 0.2);
+          base.castShadow = true;
+          group.add(base);
+
+          const roof = new THREE.Mesh(new THREE.ConeGeometry(0.92, 0.65, 4), icingMat);
+          roof.rotation.y = Math.PI / 4;
+          roof.position.set(hx, 1.18, 0.2);
+          roof.castShadow = true;
+          group.add(roof);
+        });
+      } else if (id === 'werkstatt') {
+        // Werkbank mit Werkzeugen, Holzblock und Säge auf der Wand
+        const bench = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.58, 1.25), darkWoodMat);
+        bench.position.set(0, 0.44, 0.25);
+        bench.castShadow = true;
+        group.add(bench);
+
+        const woodBlock = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.26, 0.36), tableMat);
+        woodBlock.position.set(-0.7, 0.86, 0.25);
+        woodBlock.castShadow = true;
+        group.add(woodBlock);
+
+        const hammerHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.65, 8), tableMat);
+        hammerHandle.rotation.z = Math.PI / 2.6;
+        hammerHandle.position.set(0.65, 0.84, 0.35);
+        group.add(hammerHandle);
+
+        const hammerHead = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.16), metalMat);
+        hammerHead.position.set(0.9, 0.96, 0.35);
+        group.add(hammerHead);
+
+        const wallSaw = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.24, 0.06), metalMat);
+        wallSaw.position.set(0, 0.82, -d / 2 + 0.24);
+        group.add(wallSaw);
+      } else if (id === 'raum-004') {
+        const danceFloor = new THREE.Mesh(
+          new THREE.BoxGeometry(2.8, 0.08, 1.9),
+          new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0x9333ea, emissiveIntensity: 0.25 })
+        );
+        danceFloor.position.set(0, 0.21, 0.2);
+        group.add(danceFloor);
+
+        const discoBall = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 16), goldMat);
+        discoBall.position.set(0, 1.35, 0.2);
+        group.add(discoBall);
+      } else if (id === 'raum-002') {
+        [-1.3, -0.45, 0.4].forEach((gx, idx) => {
+          const hat = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.65, 10), idx === 1 ? greenMat : redMat);
+          hat.position.set(gx, 0.55, 0.4);
+          group.add(hat);
+        });
+        const miniTree = createPineTree(0.45);
+        miniTree.position.set(1.5, 0.15, 0.2);
+        group.add(miniTree);
+      } else if (id === 'turnhalle') {
+        const mat1 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.18, 1.5), blueMat);
+        mat1.position.set(0.5, 0.24, -3.2);
+        group.add(mat1);
+
+        const box = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 1.2), tableMat);
+        box.position.set(-0.7, 0.6, 1.2);
+        group.add(box);
+
+        const mat2 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.18, 1.5), blueMat);
+        mat2.position.set(0.2, 0.24, 4.4);
+        group.add(mat2);
+      } else {
+        const desk = new THREE.Mesh(new THREE.BoxGeometry(Math.min(w * 0.55, 2.6), 0.55, Math.min(d * 0.35, 1.1)), tableMat);
+        desk.position.set(0, 0.42, 0.35);
+        desk.castShadow = true;
+        group.add(desk);
+      }
+    }
+
+    /**
+     * Klick auf „erkunde den Kiekemaler-Weihnachstbasar“: blendet Startfläche aus und fliegt 3D-animiert in den Basar.
+     */
+    function enterKiekemalerBasar() {
+      hasEnteredBasar = true;
+      document.getElementById('startOverlay').classList.add('hidden');
+      document.getElementById('hudTop').classList.remove('hidden');
+      document.getElementById('hudTop').classList.add('flex');
+      zoomToOverview();
+    }
+
+    function showStartMenu() {
+      activeStationId = null;
+      document.getElementById('roomInfoCard').classList.add('hidden');
+      document.getElementById('zoomOut3dBtn').classList.add('hidden');
+      document.getElementById('startOverlay').classList.remove('hidden');
+      camGoalPos.set(0, 24, 28);
+      camGoalLook.set(0, 0, -1);
+    }
+
+    /**
+     * Zoomt 3D-animiert zurück auf den Gesamtbasar.
+     */
+    function zoomToOverview() {
+      activeStationId = null;
+      orbitYaw = 0;
+      orbitPitch = 0;
+      camGoalPos.set(0, 17.5, 20.5);
+      camGoalLook.set(0, 0.2, -1.2);
+
+      document.getElementById('roomInfoCard').classList.add('hidden');
+      document.getElementById('zoomOut3dBtn').classList.add('hidden');
+      document.getElementById('hudStatus').textContent = 'Gesamtansicht – Klicke auf einen Raum zum Hineinzoomen';
+      highlightStation(null);
+    }
+
+    /**
+     * Zoomt 3D-animiert in den gewählten Raum und öffnet die Info-Karte.
+     */
+    function zoomToStation(stationId) {
+      const station = STATIONS.find((s) => s.id === stationId);
+      if (!station) return;
+
+      activeStationId = station.id;
+      orbitYaw = 0;
+      orbitPitch = 0;
+
+      camGoalPos.set(
+        station.pos[0] + station.camOffset[0],
+        station.camOffset[1],
+        station.pos[2] + station.camOffset[2]
+      );
+      camGoalLook.set(station.pos[0], 0.55, station.pos[2]);
+
+      document.getElementById('hudStatus').textContent = `${station.badge}: ${station.title}`;
+      document.getElementById('zoomOut3dBtn').classList.remove('hidden');
+
+      document.getElementById('cardBadge').textContent = station.badge;
+      document.getElementById('cardTitle').textContent = station.title;
+      document.getElementById('cardText').textContent = station.text;
+
+      const highlightsEl = document.getElementById('cardHighlights');
+      highlightsEl.innerHTML = '';
+      (station.highlights || []).forEach((item) => {
+        const chip = document.createElement('span');
+        chip.className = 'px-2.5 py-1 rounded-lg bg-white/10 text-amber-200 border border-white/15 text-xs font-bold';
+        chip.textContent = item;
+        highlightsEl.appendChild(chip);
+      });
+
+      document.getElementById('roomInfoCard').classList.remove('hidden');
+
+      highlightStation(station.id);
+    }
+
+    function cycleRoom(dir) {
+      const idx = STATIONS.findIndex((s) => s.id === activeStationId);
+      const nextIdx = idx === -1 ? 0 : (idx + dir + STATIONS.length) % STATIONS.length;
+      zoomToStation(STATIONS[nextIdx].id);
+    }
+
+    function highlightStation(stationId) {
+      Object.keys(roomGroups).forEach((id) => {
+        const entry = roomGroups[id];
+        const isSel = id === stationId;
+        entry.floorMesh.material.color.setHex(isSel ? 0xfde047 : entry.baseFloorColor);
+        entry.group.position.y = isSel ? 0.16 : 0;
+      });
+    }
+
+    /**
+     * Maus- & Touch-Events für Raumklicks und sanftes Schwenken.
+     */
+    function bindEvents(canvas) {
+      canvas.addEventListener('pointerdown', (e) => {
+        if (!hasEnteredBasar) return;
+        isDragging = true;
+        prevPointer = { x: e.clientX, y: e.clientY };
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!hasEnteredBasar) return;
+
+        if (isDragging) {
+          const dx = (e.clientX - prevPointer.x) * 0.005;
+          const dy = (e.clientY - prevPointer.y) * 0.004;
+          prevPointer = { x: e.clientX, y: e.clientY };
+
+          orbitYaw = Math.max(-0.55, Math.min(0.55, orbitYaw - dx));
+          orbitPitch = Math.max(-0.22, Math.min(0.35, orbitPitch + dy));
+          return;
+        }
+
+        // Hover-Cursor über klickbaren Räumen
+        const rect = canvas.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(interactiveMeshes, false);
+        canvas.style.cursor = hits.length > 0 ? 'pointer' : 'grab';
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (!isDragging) return;
+        isDragging = false;
+
+        const movedDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+        if (movedDist < 6) {
+          const rect = canvas.getBoundingClientRect();
+          pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(pointer, camera);
+          const hits = raycaster.intersectObjects(interactiveMeshes, false);
+          if (hits.length > 0 && hits[0].object.userData.stationId) {
+            zoomToStation(hits[0].object.userData.stationId);
+          }
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && activeStationId) {
+          zoomToOverview();
+        }
+      });
+    }
+
+    /**
+     * Haupt-Animationsschleife (Startet nach window.onload).
+     */
+    function animate() {
+      requestAnimationFrame(animate);
+
+      // Schneeflocken sanft rieseln lassen
+      if (snowPoints) {
+        const pos = snowPoints.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          let y = pos.getY(i) - 0.035;
+          if (y < 0) y = 20;
+          pos.setY(i, y);
+        }
+        pos.needsUpdate = true;
+      }
+
+      // Sanfte 3D-Kamerafahrt inklusive leichtem Orbit-Winkel
+      const offsetVec = new THREE.Vector3().subVectors(camGoalPos, camGoalLook);
+      offsetVec.applyAxisAngle(new THREE.Vector3(0, 1, 0), orbitYaw);
+      offsetVec.y += orbitPitch * 6.0;
+
+      const desiredPos = new THREE.Vector3().addVectors(camGoalLook, offsetVec);
+      camera.position.lerp(desiredPos, 0.065);
+      currentLook.lerp(camGoalLook, 0.08);
+      camera.lookAt(currentLook);
+
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      init3DScene();
+      animate();
+    };
+  </script>
+</body>
+</html>
